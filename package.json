@@ -17,6 +17,7 @@
   "license": "MIT",
   "main": "./src/main.js",
   "files": [
+    "docs",
     "menus",
     "spec",
     "src",
@@ -35,6 +36,11 @@
     "background-tips.provider": {
       "versions": {
         "1.0.0": "provideBackgroundTips"
+      }
+    },
+    "lumine-updater.check": {
+      "versions": {
+        "1.0.0": "provideLumineUpdaterCheck"
       }
     }
   },

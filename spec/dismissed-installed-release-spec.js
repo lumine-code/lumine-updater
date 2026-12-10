@@ -28,15 +28,20 @@ describe("Dismissed releases after installing an update", () => {
     updater.ignoreForThisVersion(installed);
     spyOn(updater, "findNewestRelease").and.resolveTo(installed);
     await updater.checkForUpdates({ manual: true });
-    expect(info).toHaveBeenCalledOnceWith("Lumine is already up to date.", { dismissable: true });
+    expect(info).toHaveBeenCalledOnceWith("Lumine is already up to date.", {
+      dismissable: true,
+      window: undefined,
+    });
     expect(updater.notification).toBeNull();
   });
 
-  it("still lets a manual check show a dismissed release that is actually newer", async () => {
+  it("lets a manual service check show a dismissed newer release in the requested window", async () => {
+    const window = lumine.workspace.getMainWindow();
     updater.ignoreForThisVersion("999.0.0");
     spyOn(updater, "findNewestRelease").and.resolveTo("999.0.0");
-    await updater.checkForUpdates({ manual: true });
+    await updater.provideLumineUpdaterCheck().checkForUpdates(window);
     expect(info.calls.mostRecent().args[0]).toBe("An update for Lumine is available.");
+    expect(updater.notification.getOptions().window).toBe(window);
     expect(updater.notification.getOptions().description).toContain("999.0.0");
   });
 

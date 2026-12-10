@@ -1,3 +1,5 @@
+const { Disposable } = require("lumine");
+
 function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms, true));
 }
@@ -16,13 +18,103 @@ describe("LumineUpdater", () => {
     await lumine.packages.deactivatePackage("lumine-updater");
   });
 
-  describe("when lumine-updater:check-for-updates is triggered", () => {
+  describe("when lumine-updater:check-for-update is triggered", () => {
     beforeEach(async () => {
       spyOn(pack.mainModule, "checkForUpdates").and.returnValue(Promise.resolve());
     });
-    it("triggers an update check", () => {
+    it("triggers a manual update check in the command's window", () => {
       lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
-      expect(pack.mainModule.checkForUpdates).toHaveBeenCalled();
+      expect(pack.mainModule.checkForUpdates).toHaveBeenCalledOnceWith({
+        manual: true,
+        window: lumine.workspace.getMainWindow(),
+      });
+    });
+  });
+
+  describe("the manual update service", () => {
+    let service, subscription, updater, destination;
+
+    beforeEach(() => {
+      updater = pack.mainModule;
+      destination = { isDestroyed: () => false };
+      subscription = lumine.packages.serviceHub.consume(
+        "lumine-updater.check",
+        "^1.0.0",
+        (provider) => {
+          service = provider;
+          return new Disposable(() => {
+            service = null;
+          });
+        },
+      );
+    });
+
+    afterEach(() => subscription.dispose());
+
+    it("reports an up-to-date release in the requested window after the lookup", async () => {
+      let finish;
+      const release = new Promise((resolve) => (finish = resolve));
+      spyOn(updater, "findNewestRelease").and.returnValue(release);
+      const info = spyOn(lumine.notifications, "addInfo");
+
+      const pending = service.checkForUpdates(destination);
+      expect(info).not.toHaveBeenCalled();
+      finish(lumine.application.getVersion());
+      await pending;
+
+      expect(info).toHaveBeenCalledOnceWith("Lumine is already up to date.", {
+        dismissable: true,
+        window: destination,
+      });
+    });
+
+    it("warns about a failed lookup in the requested window", async () => {
+      spyOn(updater, "findNewestRelease").and.rejectWith(new Error("Offline"));
+      const warning = spyOn(lumine.notifications, "addWarning");
+
+      await service.checkForUpdates(destination);
+
+      expect(warning).toHaveBeenCalledOnceWith("Unable to check for Lumine updates.", {
+        detail: "Offline",
+        dismissable: true,
+        window: destination,
+      });
+    });
+
+    it("discards the lookup result when the requested window closes", async () => {
+      let finish;
+      const release = new Promise((resolve) => (finish = resolve));
+      spyOn(updater, "findNewestRelease").and.returnValue(release);
+      const info = spyOn(lumine.notifications, "addInfo");
+      const destroyed = spyOn(destination, "isDestroyed").and.returnValue(false);
+
+      const pending = service.checkForUpdates(destination);
+      destroyed.and.returnValue(true);
+      finish(lumine.application.getVersion());
+      await pending;
+
+      expect(info).not.toHaveBeenCalled();
+    });
+
+    it("withdraws the service and aborts its pending lookup on deactivation", async () => {
+      let signal;
+      const find = spyOn(updater, "findNewestRelease").and.callFake((options) => {
+        signal = options.signal;
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
+        );
+      });
+      const warning = spyOn(lumine.notifications, "addWarning");
+      const retired = service;
+      const pending = retired.checkForUpdates(destination);
+
+      await lumine.packages.deactivatePackage("lumine-updater");
+      expect(service).toBeNull();
+      expect(signal.aborted).toBe(true);
+      await expectAsync(pending).toBeResolved();
+      await expectAsync(retired.checkForUpdates(destination)).toBeResolved();
+      expect(find).toHaveBeenCalledTimes(1);
+      expect(warning).not.toHaveBeenCalled();
     });
   });
 
@@ -65,7 +157,11 @@ describe("LumineUpdater", () => {
       lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
       await wait(200);
       expect(pack.mainModule.notifyAboutUpdate).not.toHaveBeenCalled();
-      expect(pack.mainModule.notifyAboutCurrent).toHaveBeenCalledWith("1.0.5", true);
+      expect(pack.mainModule.notifyAboutCurrent).toHaveBeenCalledWith(
+        "1.0.5",
+        true,
+        lumine.workspace.getMainWindow(),
+      );
     });
   });
 
@@ -92,6 +188,7 @@ describe("LumineUpdater", () => {
       expect(updater.findNewestRelease).toHaveBeenCalledTimes(1);
       expect(info).toHaveBeenCalledOnceWith("Lumine is already up to date.", {
         dismissable: true,
+        window: undefined,
       });
       expect(warning).not.toHaveBeenCalled();
       expect(updater.notification).toBeNull();
@@ -126,6 +223,7 @@ describe("LumineUpdater", () => {
       expect(warning).toHaveBeenCalledOnceWith("Unable to check for Lumine updates.", {
         detail: "Offline",
         dismissable: true,
+        window: lumine.workspace.getMainWindow(),
       });
       expect(log).not.toHaveBeenCalled();
     });
@@ -261,22 +359,6 @@ describe("LumineUpdater", () => {
       await pending;
       expect(info).not.toHaveBeenCalled();
       expect(cache.getCacheItem("last-update-check").shouldUpdate).toBe(false);
-    });
-
-    it("aborts a running network request when the package deactivates", async () => {
-      let signal;
-      spyOn(updater, "findNewestRelease").and.callFake((options) => {
-        signal = options.signal;
-        return new Promise((_resolve, reject) =>
-          signal.addEventListener("abort", () => reject(signal.reason), { once: true }),
-        );
-      });
-      const warning = spyOn(lumine.notifications, "addWarning");
-      const pending = updater.checkForUpdates({ manual: true });
-      await lumine.packages.deactivatePackage("lumine-updater");
-      expect(signal.aborted).toBe(true);
-      await expectAsync(pending).toBeResolved();
-      expect(warning).not.toHaveBeenCalled();
     });
 
     async function showUpdate(version) {

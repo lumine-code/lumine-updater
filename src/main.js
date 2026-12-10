@@ -4,6 +4,15 @@ let findInstallMethod;
 let findNewestRelease;
 
 class LumineUpdater {
+  provideLumineUpdaterCheck() {
+    const owner = this.disposables;
+    return {
+      checkForUpdates: async (window) => {
+        if (this.disposables === owner) await this.checkForUpdatesManually(window);
+      },
+    };
+  }
+
   provideBackgroundTips() {
     return {
       packageName: "lumine-updater",
@@ -23,7 +32,7 @@ class LumineUpdater {
       lumine.commands.add("lumine-workspace", {
         "lumine-updater:check-for-update": {
           description: "Ask now whether a newer release of the editor exists.",
-          didDispatch: () => this.checkForUpdates({ manual: true }),
+          didDispatch: (event) => this.checkForUpdatesManually(event.context?.window),
         },
         "lumine-updater:clear-cache": {
           description: "Discard what the last update check remembered.",
@@ -64,13 +73,18 @@ class LumineUpdater {
     return findInstallMethod();
   }
 
-  beginCheck(manual = false) {
+  checkForUpdatesManually(window) {
+    return this.checkForUpdates({ manual: true, window });
+  }
+
+  beginCheck(manual = false, window) {
     this.currentCheck?.controller.abort();
     return (this.currentCheck = {
       owner: this.disposables,
       cache: this.cache,
       controller: new AbortController(),
       manual,
+      window,
     });
   }
 
@@ -79,13 +93,14 @@ class LumineUpdater {
       this.disposables != null &&
       this.disposables === check.owner &&
       this.currentCheck === check &&
-      !check.controller.signal.aborted
+      !check.controller.signal.aborted &&
+      !check.window?.isDestroyed()
     );
   }
 
-  async checkForUpdates({ manual = false } = {}) {
-    if (!this.disposables) return;
-    const check = this.beginCheck(manual);
+  async checkForUpdates({ manual = false, window } = {}) {
+    if (!this.disposables || window?.isDestroyed()) return;
+    const check = this.beginCheck(manual, window);
     try {
       const latestVersion = await this.findNewestRelease({ signal: check.controller.signal });
       if (!this.isCurrentCheck(check)) return;
@@ -103,21 +118,22 @@ class LumineUpdater {
       }
 
       if (shouldUpdate) await this.notifyAboutUpdate(latestVersion);
-      else await this.notifyAboutCurrent(latestVersion, manual);
+      else await this.notifyAboutCurrent(latestVersion, manual, check.window);
     } catch (error) {
       if (!this.isCurrentCheck(check)) return;
       if (manual) {
         lumine.notifications.addWarning("Unable to check for Lumine updates.", {
           detail: error.message,
           dismissable: true,
+          window: check.window,
         });
       }
     }
   }
 
-  notifyAboutCurrent(latestVersion, manual) {
+  notifyAboutCurrent(latestVersion, manual, window) {
     if (!manual) return;
-    lumine.notifications.addInfo("Lumine is already up to date.", { dismissable: true });
+    lumine.notifications.addInfo("Lumine is already up to date.", { dismissable: true, window });
   }
 
   async notifyAboutUpdate(latestVersion) {
@@ -144,6 +160,7 @@ class LumineUpdater {
     const notification = lumine.notifications.addInfo("An update for Lumine is available.", {
       description: notificationDetailText,
       dismissable: true,
+      window: check.window,
       buttons: [
         {
           text: "Dismiss this Version",

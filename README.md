@@ -27,6 +27,7 @@ Commands available in `lumine-workspace`:
 ## Services
 
 - `background-tips.provider`: provided to explain manual release checks in the empty workspace.
+- [`lumine-updater.check`](docs/lumine-updater.check.md): provided to let other packages request a manual update check.
 
 ## Contributing
 
