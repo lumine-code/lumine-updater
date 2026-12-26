@@ -30,18 +30,15 @@ describe("Dismissed releases after installing an update", () => {
     updater.ignoreForThisVersion(installed);
     t.mock.method(updater, "findNewestRelease", async () => installed);
     await updater.checkForUpdates({ manual: true });
-    assert.deepEqual(
-      info.mock.calls.map((call) => call.arguments),
+    assert.deepEqual(globalThis.callArgs(info), [
       [
-        [
-          "Lumine is already up to date.",
-          {
-            dismissable: true,
-            window: undefined,
-          },
-        ],
+        "Lumine is already up to date.",
+        {
+          dismissable: true,
+          window: undefined,
+        },
       ],
-    );
+    ]);
     assert.equal(updater.notification, null);
   });
 

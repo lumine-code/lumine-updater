@@ -129,8 +129,8 @@ describe("lumine-updater findInstallChannel", () => {
       storeEntries = ["unrelated", "hash-lumine.nemo_action"];
 
       assert.equal(await findInstallChannel.linux_nixInstalled(), true);
-      const storeCalls = readdir.mock.calls
-        .map((call) => call.arguments)
+      const storeCalls = globalThis
+        .callArgs(readdir)
         .filter(([directory]) => directory === "/nix/store");
       assert.deepEqual(storeCalls, [["/nix/store"]]);
       assert.equal(chdir.mock.callCount(), 0);

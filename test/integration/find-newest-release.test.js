@@ -33,7 +33,7 @@ describe("lumine-updater findNewestRelease", () => {
 
     assert.equal(await findNewestRelease(), "1.2.3");
     assert.deepEqual(
-      request.mock.calls.map((call) => call.arguments).map(([url]) => url),
+      globalThis.callArgs(request).map(([url]) => url),
       [`${repositoryUrl}/releases?per_page=100&page=1`, `${repositoryUrl}/releases/latest`],
     );
   });
@@ -107,7 +107,7 @@ describe("lumine-updater findNewestRelease", () => {
     );
     assert.equal(await findNewestRelease(), "1.2.3");
     assert.deepEqual(
-      request.mock.calls.map((call) => call.arguments).map(([url]) => url),
+      globalThis.callArgs(request).map(([url]) => url),
       [
         `${repositoryUrl}/releases?per_page=100&page=1`,
         `${repositoryUrl}/releases?per_page=100&page=2`,

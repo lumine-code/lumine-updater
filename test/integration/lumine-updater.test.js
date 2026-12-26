@@ -24,17 +24,14 @@ describe("LumineUpdater", () => {
     });
     it("triggers a manual update check in the command's window", () => {
       lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
-      assert.deepEqual(
-        pack.mainModule.checkForUpdates.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(pack.mainModule.checkForUpdates), [
         [
-          [
-            {
-              manual: true,
-              window: lumine.workspace.getMainWindow(),
-            },
-          ],
+          {
+            manual: true,
+            window: lumine.workspace.getMainWindow(),
+          },
         ],
-      );
+      ]);
     });
   });
 
@@ -69,18 +66,15 @@ describe("LumineUpdater", () => {
       finish(lumine.application.getVersion());
       await pending;
 
-      assert.deepEqual(
-        info.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(info), [
         [
-          [
-            "Lumine is already up to date.",
-            {
-              dismissable: true,
-              window: destination,
-            },
-          ],
+          "Lumine is already up to date.",
+          {
+            dismissable: true,
+            window: destination,
+          },
         ],
-      );
+      ]);
     });
 
     it("warns about a failed lookup in the requested window", async (t) => {
@@ -90,19 +84,16 @@ describe("LumineUpdater", () => {
 
       await service.checkForUpdates(destination);
 
-      assert.deepEqual(
-        warning.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(warning), [
         [
-          [
-            "Unable to check for Lumine updates.",
-            {
-              detail: "Offline",
-              dismissable: true,
-              window: destination,
-            },
-          ],
+          "Unable to check for Lumine updates.",
+          {
+            detail: "Offline",
+            dismissable: true,
+            window: destination,
+          },
         ],
-      );
+      ]);
     });
 
     it("discards the lookup result when the requested window closes", async (t) => {
@@ -159,11 +150,7 @@ describe("LumineUpdater", () => {
 
     it("signals that the user should update", async () => {
       await lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
-      assert.ok(
-        pack.mainModule.notifyAboutUpdate.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["2.0.0"]),
-        ),
-      );
+      globalThis.assertCalledWith(pack.mainModule.notifyAboutUpdate, "2.0.0");
       assert.equal(pack.mainModule.notifyAboutCurrent.mock.callCount(), 0);
     });
   });
@@ -210,18 +197,15 @@ describe("LumineUpdater", () => {
     it("reports a manual check as current without a warning", async () => {
       await assert.doesNotReject(updater.checkForUpdates({ manual: true }));
       assert.equal(updater.findNewestRelease.mock.callCount(), 1);
-      assert.deepEqual(
-        info.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(info), [
         [
-          [
-            "Lumine is already up to date.",
-            {
-              dismissable: true,
-              window: undefined,
-            },
-          ],
+          "Lumine is already up to date.",
+          {
+            dismissable: true,
+            window: undefined,
+          },
         ],
-      );
+      ]);
       assert.equal(warning.mock.callCount(), 0);
       assert.equal(updater.notification, null);
     });
@@ -253,19 +237,16 @@ describe("LumineUpdater", () => {
       lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
       await assert.doesNotReject(check.mock.calls.at(-1).result);
       assert.equal(info.mock.callCount(), 0);
-      assert.deepEqual(
-        warning.mock.calls.map((call) => call.arguments),
+      assert.deepEqual(globalThis.callArgs(warning), [
         [
-          [
-            "Unable to check for Lumine updates.",
-            {
-              detail: "Offline",
-              dismissable: true,
-              window: lumine.workspace.getMainWindow(),
-            },
-          ],
+          "Unable to check for Lumine updates.",
+          {
+            detail: "Offline",
+            dismissable: true,
+            window: lumine.workspace.getMainWindow(),
+          },
         ],
-      );
+      ]);
       assert.equal(log.mock.callCount(), 0);
     });
   });
@@ -300,11 +281,7 @@ describe("LumineUpdater", () => {
     it("subsequent checks do not result in notifications", async () => {
       await lumine.commands.dispatch(workspaceElement, "lumine-updater:check-for-update");
 
-      assert.ok(
-        pack.mainModule.notifyAboutUpdate.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["1.0.6"]),
-        ),
-      );
+      globalThis.assertCalledWith(pack.mainModule.notifyAboutUpdate, "1.0.6");
       assert.equal(pack.mainModule.notifyAboutCurrent.mock.callCount(), 0);
 
       pack.mainModule.ignoreForThisVersion("1.0.6");
@@ -318,11 +295,7 @@ describe("LumineUpdater", () => {
       latestVersion = "1.0.7";
 
       await pack.mainModule.checkForUpdates();
-      assert.ok(
-        pack.mainModule.notifyAboutUpdate.mock.calls.some((call) =>
-          isDeepStrictEqual(call.arguments, ["1.0.7"]),
-        ),
-      );
+      globalThis.assertCalledWith(pack.mainModule.notifyAboutUpdate, "1.0.7");
       assert.equal(pack.mainModule.notifyAboutCurrent.mock.callCount(), 0);
     });
   });
@@ -373,10 +346,7 @@ describe("LumineUpdater", () => {
       await updater.checkForUpdates();
       response.resolve("2.0.0");
       await first;
-      assert.deepEqual(
-        notify.mock.calls.map((call) => call.arguments),
-        [["3.0.0"]],
-      );
+      assert.deepEqual(globalThis.callArgs(notify), [["3.0.0"]]);
     });
 
     it("honors a version dismissal made while its release request is pending", async (t) => {
@@ -448,10 +418,9 @@ describe("LumineUpdater", () => {
         .getOptions()
         .buttons.at(-1)
         .onDidClick({ preventDefault() {} });
-      assert.deepEqual(
-        open.mock.calls.map((call) => call.arguments),
-        [["https://github.com/lumine-code/lumine/releases/tag/2.0.0"]],
-      );
+      assert.deepEqual(globalThis.callArgs(open), [
+        ["https://github.com/lumine-code/lumine/releases/tag/2.0.0"],
+      ]);
     });
 
     it("retires a new notification when dismissing its predecessor deactivates the package", async (t) => {
