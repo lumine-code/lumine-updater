@@ -1,4 +1,6 @@
-const findInstallChannel = require("../src/find-install-channel.js");
+const { describe, beforeEach, it, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const findInstallChannel = require("../../src/find-install-channel.js");
 const childProcess = require("child_process");
 const fs = require("fs");
 
@@ -38,28 +40,28 @@ describe("lumine-updater findInstallChannel", () => {
     describe(`${channel.name} install`, () => {
       let execFile;
 
-      beforeEach(() => {
-        execFile = spyOn(childProcess, "execFile");
+      beforeEach((t) => {
+        execFile = t.mock.method(childProcess, "execFile", () => {});
       });
 
       it("runs the package manager with separate arguments and a timeout", async () => {
-        execFile.and.callFake((_command, _args, _options, callback) => {
+        execFile.mock.mockImplementation((_command, _args, _options, callback) => {
           callback(null, channel.output);
         });
 
-        expect(await channel.check()).toBe(true);
-        expect(execFile.calls.count()).toBe(1);
-        const [command, args, options, callback] = execFile.calls.mostRecent().args;
-        expect(command).toBe(channel.command);
-        expect(args).toEqual(channel.args);
-        expect(options).toEqual({ shell: false, windowsHide: true, timeout: 10_000 });
-        expect(typeof callback).toBe("function");
+        assert.equal(await channel.check(), true);
+        assert.equal(execFile.mock.callCount(), 1);
+        const [command, args, options, callback] = execFile.mock.calls.at(-1).arguments;
+        assert.equal(command, channel.command);
+        assert.deepEqual(args, channel.args);
+        assert.deepEqual(options, { shell: false, windowsHide: true, timeout: 10_000 });
+        assert.equal(typeof callback, "function");
       });
 
       it("waits for the package manager to finish", async () => {
         let finish;
         let settled = false;
-        execFile.and.callFake((_command, _args, _options, callback) => {
+        execFile.mock.mockImplementation((_command, _args, _options, callback) => {
           finish = callback;
         });
 
@@ -68,19 +70,19 @@ describe("lumine-updater findInstallChannel", () => {
           return installed;
         });
         await Promise.resolve();
-        expect(settled).toBe(false);
+        assert.equal(settled, false);
 
         finish(null, channel.output);
-        expect(await result).toBe(true);
+        assert.equal(await result, true);
       });
 
       for (const output of ["", "not-installed"]) {
         it(`returns false for ${output ? "unrelated" : "empty"} output`, async () => {
-          execFile.and.callFake((_command, _args, _options, callback) => {
+          execFile.mock.mockImplementation((_command, _args, _options, callback) => {
             callback(null, output);
           });
 
-          expect(await channel.check()).toBe(false);
+          assert.equal(await channel.check(), false);
         });
       }
 
@@ -91,12 +93,12 @@ describe("lumine-updater findInstallChannel", () => {
       ];
       for (const failure of failures) {
         it(`returns false for ${failure.name}, even with matching output`, async () => {
-          execFile.and.callFake((_command, _args, _options, callback) => {
+          execFile.mock.mockImplementation((_command, _args, _options, callback) => {
             const error = Object.assign(new Error(failure.name), failure.details);
             callback(error, channel.output);
           });
 
-          expect(await channel.check()).toBe(false);
+          assert.equal(await channel.check(), false);
         });
       }
     });
@@ -110,50 +112,50 @@ describe("lumine-updater findInstallChannel", () => {
     let storeEntries;
     let storeError;
 
-    beforeEach(() => {
+    beforeEach((t) => {
       const originalReaddir = fs.promises.readdir;
       storeEntries = [];
       storeError = null;
-      readdir = spyOn(fs.promises, "readdir").and.callFake((directory, ...args) => {
+      readdir = t.mock.method(fs.promises, "readdir", (directory, ...args) => {
         if (directory !== "/nix/store") return originalReaddir(directory, ...args);
         return storeError ? Promise.reject(storeError) : Promise.resolve(storeEntries);
       });
-      chdir = spyOn(process, "chdir");
-      execFile = spyOn(childProcess, "execFile").and.callThrough();
+      chdir = t.mock.method(process, "chdir", () => {});
+      execFile = t.mock.method(childProcess, "execFile");
       originalCwd = process.cwd();
     });
 
     it("finds the action by its filename without changing cwd or spawning find", async () => {
       storeEntries = ["unrelated", "hash-lumine.nemo_action"];
 
-      expect(await findInstallChannel.linux_nixInstalled()).toBe(true);
-      const storeCalls = readdir.calls
-        .allArgs()
+      assert.equal(await findInstallChannel.linux_nixInstalled(), true);
+      const storeCalls = readdir.mock.calls
+        .map((call) => call.arguments)
         .filter(([directory]) => directory === "/nix/store");
-      expect(storeCalls).toEqual([["/nix/store"]]);
-      expect(chdir).not.toHaveBeenCalled();
-      expect(execFile).not.toHaveBeenCalled();
-      expect(process.cwd()).toBe(originalCwd);
+      assert.deepEqual(storeCalls, [["/nix/store"]]);
+      assert.equal(chdir.mock.callCount(), 0);
+      assert.equal(execFile.mock.callCount(), 0);
+      assert.equal(process.cwd(), originalCwd);
     });
 
     it("does not accept a name with characters after the action suffix", async () => {
       storeEntries = ["hash-lumine.nemo_action.backup"];
 
-      expect(await findInstallChannel.linux_nixInstalled()).toBe(false);
+      assert.equal(await findInstallChannel.linux_nixInstalled(), false);
     });
 
     it("returns false when the store contains no matching action", async () => {
       storeEntries = ["hash-unrelated", "hash-lumine-1.0.0"];
 
-      expect(await findInstallChannel.linux_nixInstalled()).toBe(false);
+      assert.equal(await findInstallChannel.linux_nixInstalled(), false);
     });
 
     for (const code of ["ENOENT", "EACCES"]) {
       it(`returns false when reading the store fails with ${code}`, async () => {
         storeError = Object.assign(new Error(code), { code });
 
-        expect(await findInstallChannel.linux_nixInstalled()).toBe(false);
-        expect(chdir).not.toHaveBeenCalled();
+        assert.equal(await findInstallChannel.linux_nixInstalled(), false);
+        assert.equal(chdir.mock.callCount(), 0);
       });
     }
   });
@@ -175,17 +177,17 @@ describe("lumine-updater findInstallChannel", () => {
 
     it("returns false when FLATPAK_ID is absent", () => {
       delete process.env.FLATPAK_ID;
-      expect(findInstallChannel.linux_flatpakInstalled()).toBe(false);
+      assert.equal(findInstallChannel.linux_flatpakInstalled(), false);
     });
 
     it("returns false when FLATPAK_ID names another application", () => {
       process.env.FLATPAK_ID = "not-lumine";
-      expect(findInstallChannel.linux_flatpakInstalled()).toBe(false);
+      assert.equal(findInstallChannel.linux_flatpakInstalled(), false);
     });
 
     it("returns true when FLATPAK_ID names Lumine", () => {
       process.env.FLATPAK_ID = "io.github.lumine-code.lumine";
-      expect(findInstallChannel.linux_flatpakInstalled()).toBe(true);
+      assert.equal(findInstallChannel.linux_flatpakInstalled(), true);
     });
   });
 });

@@ -1,6 +1,8 @@
-const findInstallMethod = require("../src/find-install-method.js");
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
+const findInstallMethod = require("../../src/find-install-method.js");
 
-describe("find-install-method main", async () => {
+describe("find-install-method main", () => {
   const platform = process.platform;
   const arch = process.arch;
 
@@ -13,8 +15,8 @@ describe("find-install-method main", async () => {
 
     let method = await findInstallMethod();
 
-    expect(method.installMethod).toBe(expected);
-    expect(method.platform).toBe(platform);
-    expect(method.arch).toBe(arch);
+    assert.equal(method.installMethod, expected);
+    assert.equal(method.platform, platform);
+    assert.equal(method.arch, arch);
   });
 });
