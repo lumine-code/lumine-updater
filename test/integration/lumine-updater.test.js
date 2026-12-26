@@ -336,10 +336,7 @@ describe("LumineUpdater", () => {
       t.mock.method(
         updater,
         "findNewestRelease",
-        (
-          (values) => () =>
-            values.shift()
-        )([response.promise, Promise.resolve("3.0.0")]),
+        globalThis.mockResult.sequence([response.promise, Promise.resolve("3.0.0")]),
       );
       const notify = t.mock.method(updater, "notifyAboutUpdate", async () => {});
       const first = updater.checkForUpdates();

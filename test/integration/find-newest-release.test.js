@@ -17,10 +17,7 @@ function fetchLatest(t, body) {
   return t.mock.method(
     releaseRequest,
     "fetch",
-    (
-      (values) => () =>
-        values.shift()
-    )([
+    globalThis.mockResult.sequence([
       fetchReturning({ body: [{ tag_name: "1.0.0", prerelease: false, draft: false }] }),
       fetchReturning({ body }),
     ]),
@@ -96,10 +93,7 @@ describe("lumine-updater findNewestRelease", () => {
     const request = t.mock.method(
       releaseRequest,
       "fetch",
-      (
-        (values) => () =>
-          values.shift()
-      )([
+      globalThis.mockResult.sequence([
         fetchReturning({ body: Array.from({ length: 100 }, () => ({ prerelease: true })) }),
         fetchReturning({ body: [{ tag_name: "1.0.0" }] }),
         fetchReturning({ body: { tag_name: "1.2.3" } }),
@@ -120,10 +114,7 @@ describe("lumine-updater findNewestRelease", () => {
     const request = t.mock.method(
       releaseRequest,
       "fetch",
-      (
-        (values) => () =>
-          values.shift()
-      )([
+      globalThis.mockResult.sequence([
         fetchReturning({ body: Array.from({ length: 100 }, () => ({ prerelease: true })) }),
         fetchReturning({ body: [] }),
       ]),
@@ -150,10 +141,7 @@ describe("lumine-updater findNewestRelease", () => {
     const request = t.mock.method(
       releaseRequest,
       "fetch",
-      (
-        (values) => () =>
-          values.shift()
-      )([
+      globalThis.mockResult.sequence([
         fetchReturning({ body: [{ tag_name: "v1.3.0" }, { tag_name: "v1.2.1" }] }),
         fetchReturning({
           body: {
@@ -210,10 +198,7 @@ describe("lumine-updater findNewestRelease", () => {
     t.mock.method(
       releaseRequest,
       "fetch",
-      (
-        (values) => () =>
-          values.shift()
-      )([
+      globalThis.mockResult.sequence([
         fetchReturning({ body: [{ tag_name: "1.0.0" }] }),
         fetchReturning({ ok: false, status: 503, body: {} }),
       ]),
@@ -257,10 +242,7 @@ describe("lumine-updater findNewestRelease", () => {
       t.mock.method(
         releaseRequest,
         "fetch",
-        (
-          (values) => () =>
-            values.shift()
-        )([
+        globalThis.mockResult.sequence([
           fetchReturning({ body: [{ tag_name: "1.0.0" }] }),
           Promise.resolve({
             ok: true,
