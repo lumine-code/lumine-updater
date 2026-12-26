@@ -303,14 +303,6 @@ describe("LumineUpdater", () => {
   describe("pending checks and notifications", () => {
     let updater, cache;
 
-    function deferred() {
-      let resolve;
-      const promise = new Promise((done) => {
-        resolve = done;
-      });
-      return { promise, resolve };
-    }
-
     beforeEach(() => {
       updater = pack.mainModule;
       cache = updater.cache;
@@ -320,7 +312,7 @@ describe("LumineUpdater", () => {
     afterEach(() => cache.empty(`installMethod.${lumine.application.getVersion()}`));
 
     it("ignores a release response from a deactivated package", async (t) => {
-      const response = deferred();
+      const response = Promise.withResolvers();
       const findNewestReleaseResult = response.promise;
       t.mock.method(updater, "findNewestRelease", () => findNewestReleaseResult);
       const notify = t.mock.method(updater, "notifyAboutUpdate");
@@ -332,7 +324,7 @@ describe("LumineUpdater", () => {
     });
 
     it("keeps the newer check when release responses arrive out of order", async (t) => {
-      const response = deferred();
+      const response = Promise.withResolvers();
       t.mock.method(
         updater,
         "findNewestRelease",
@@ -347,7 +339,7 @@ describe("LumineUpdater", () => {
     });
 
     it("honors a version dismissal made while its release request is pending", async (t) => {
-      const response = deferred();
+      const response = Promise.withResolvers();
       const findNewestReleaseResult2 = response.promise;
       t.mock.method(updater, "findNewestRelease", () => findNewestReleaseResult2);
       const notify = t.mock.method(updater, "notifyAboutUpdate", async () => {});
@@ -359,7 +351,7 @@ describe("LumineUpdater", () => {
     });
 
     it("does not cache or notify after installation discovery outlives deactivation", async (t) => {
-      const response = deferred();
+      const response = Promise.withResolvers();
       const findInstallMethodResult = response.promise;
       t.mock.method(updater, "findInstallMethod", () => findInstallMethodResult);
       const write = t.mock.method(cache, "setCacheItem");
@@ -373,7 +365,7 @@ describe("LumineUpdater", () => {
     });
 
     it("honors a dismissal while installation discovery is pending", async (t) => {
-      const response = deferred();
+      const response = Promise.withResolvers();
       const findInstallMethodResult2 = response.promise;
       t.mock.method(updater, "findInstallMethod", () => findInstallMethodResult2);
       const info = t.mock.method(lumine.notifications, "addInfo", () => {});
