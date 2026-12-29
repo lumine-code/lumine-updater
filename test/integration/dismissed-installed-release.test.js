@@ -34,7 +34,7 @@ describe("Dismissed releases after installing an update", () => {
       [
         "Lumine is already up to date.",
         {
-          dismissable: true,
+          persistent: true,
           window: undefined,
         },
       ],

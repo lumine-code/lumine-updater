@@ -70,7 +70,7 @@ describe("LumineUpdater", () => {
         [
           "Lumine is already up to date.",
           {
-            dismissable: true,
+            persistent: true,
             window: destination,
           },
         ],
@@ -89,7 +89,7 @@ describe("LumineUpdater", () => {
           "Unable to check for Lumine updates.",
           {
             detail: "Offline",
-            dismissable: true,
+            persistent: true,
             window: destination,
           },
         ],
@@ -201,7 +201,7 @@ describe("LumineUpdater", () => {
         [
           "Lumine is already up to date.",
           {
-            dismissable: true,
+            persistent: true,
             window: undefined,
           },
         ],
@@ -242,7 +242,7 @@ describe("LumineUpdater", () => {
           "Unable to check for Lumine updates.",
           {
             detail: "Offline",
-            dismissable: true,
+            persistent: true,
             window: lumine.workspace.getMainWindow(),
           },
         ],

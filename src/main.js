@@ -124,7 +124,7 @@ class LumineUpdater {
       if (manual) {
         lumine.notifications.addWarning("Unable to check for Lumine updates.", {
           detail: error.message,
-          dismissable: true,
+          persistent: true,
           window: check.window,
         });
       }
@@ -133,7 +133,7 @@ class LumineUpdater {
 
   notifyAboutCurrent(latestVersion, manual, window) {
     if (!manual) return;
-    lumine.notifications.addInfo("Lumine is already up to date.", { dismissable: true, window });
+    lumine.notifications.addInfo("Lumine is already up to date.", { persistent: true, window });
   }
 
   async notifyAboutUpdate(latestVersion) {
@@ -159,7 +159,7 @@ class LumineUpdater {
 
     const notification = lumine.notifications.addInfo("An update for Lumine is available.", {
       description: notificationDetailText,
-      dismissable: true,
+      persistent: true,
       window: check.window,
       buttons: [
         {
